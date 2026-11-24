@@ -2,7 +2,7 @@
 
 Official Isomorphic TypeScript SDK for the [DigiWebscape Platform](https://digiwebscape.com) (AI Visibility Matrix™, Private Insights Telemetry™, Content Architecture Studio™, Webhooks & Model Context Protocol).
 
-Runs seamlessly across modern JavaScript and TypeScript environments including **Node.js (18+)**, **Deno**, **Bun**, **Next.js (App & Pages Router)**, and edge runtimes with zero external runtime dependencies.
+Runs seamlessly across modern JavaScript and TypeScript environments including **Node.js (18+)**, **Deno**, **Next.js (App & Pages Router)**, and edge runtimes with zero external runtime dependencies.
 
 ---
 

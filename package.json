@@ -1,6 +1,6 @@
 {
   "name": "@digiwebscape/sdk",
-  "version": "0.16.13",
+  "version": "0.16.15",
   "description": "Official Isomorphic TypeScript SDK for DigiWebscape Platform (AI Visibility, Telemetry, Webhooks & MCP)",
   "type": "module",
   "main": "./dist/index.js",
