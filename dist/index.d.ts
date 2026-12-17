@@ -1792,7 +1792,7 @@ export declare class StudioNamespace {
 	 */
 	getAnalytics(slug: string, range?: string): Promise<StudioPageAnalytics>;
 	/**
-	 * Uploads an asset (WebP, SVG, PNG, ICO, WOFF2) to self-hosted, content-addressable storage.
+	 * Uploads an asset (WebP, PNG, JPEG, GIF, ICO, WOFF2) to self-hosted, content-addressable storage.
 	 */
 	uploadAsset(file: {
 		name: string;
