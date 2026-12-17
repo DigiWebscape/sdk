@@ -1,371 +1,189 @@
-/**
- * DigiWebscape Platform — Official Isomorphic TypeScript SDK (@digiwebscape/sdk)
- * Provides high-level typed namespaces for AI Visibility, Private Insights Telemetry,
- * Webhooks, Workspace API Keys, and Model Context Protocol (MCP) integrations.
- */
-import { ApiClient, ApiError } from '@digiwebscape/api-client';
-import { exportPageDocument } from '@digiwebscape/types';
-export class DigiWebscape {
-    client;
-    organizationId = null;
-    apiKey = null;
-    baseUrl;
-    visibility;
-    insights;
-    studio;
-    webhooks;
-    keys;
-    projects;
-    mcp;
-    constructor(options = {}) {
-        this.baseUrl = (options.baseUrl || 'https://api.digiwebscape.com').replace(/\/$/, '');
-        this.organizationId = options.organizationId || null;
-        this.apiKey = options.apiKey || null;
-        this.client = new ApiClient({
-            baseUrl: this.baseUrl,
-            apiKey: this.apiKey,
-            activeOrganizationId: this.organizationId,
-            fetch: options.fetch
-        });
-        this.visibility = new VisibilityNamespace(this.client, () => this.organizationId);
-        this.insights = new InsightsNamespace(this.client);
-        this.studio = new StudioNamespace(this.client, () => this.organizationId);
-        this.webhooks = new WebhooksNamespace(this.client, () => this.organizationId);
-        this.keys = new KeysNamespace(this.client, () => this.organizationId);
-        this.projects = new ProjectsNamespace(this.client, () => this.organizationId);
-        this.mcp = new MCPNamespace(this.baseUrl, () => this.apiKey, () => this.organizationId);
-    }
-    setApiKey(apiKey) {
-        this.apiKey = apiKey;
-        this.client.setApiKey(apiKey);
-    }
-    setOrganizationId(organizationId) {
-        this.organizationId = organizationId;
-        this.client.setActiveOrganizationId(organizationId);
-    }
-    getOrganizationId() {
-        return this.organizationId;
-    }
-    static verifyWebhookSignature(payload, signatureHeader, secret, toleranceSeconds = 300) {
-        return verifyWebhookSignature(payload, signatureHeader, secret, toleranceSeconds);
-    }
-}
-export class VisibilityNamespace {
-    client;
-    getOrgId;
-    constructor(client, getOrgId) {
-        this.client = client;
-        this.getOrgId = getOrgId;
-    }
-    async getMetrics(projectId) {
-        return this.client.getAIMetrics(projectId, this.getOrgId() || undefined);
-    }
-    async getMetricsHistory(projectId, range = '30d') {
-        return this.client.getAIMetricsHistory(projectId, range, this.getOrgId() || undefined);
-    }
-    async listPrompts(projectId, category) {
-        return this.client.listAIPrompts(projectId, category, this.getOrgId() || undefined);
-    }
-    async createPrompt(input) {
-        return this.client.createAIPrompt(input, this.getOrgId() || undefined);
-    }
-    async deletePrompt(promptId) {
-        return this.client.deleteAIPrompt(promptId, this.getOrgId() || undefined);
-    }
-    async runCheck(input) {
-        return this.client.runAICheck(input, this.getOrgId() || undefined);
-    }
-    async listRuns(projectId) {
-        return this.client.listAIRuns(projectId, this.getOrgId() || undefined);
-    }
-    async getRun(runId) {
-        return this.client.getAIRunDetails(runId, this.getOrgId() || undefined);
-    }
-    async listRecommendations(projectId) {
-        return this.client.listAIRecommendations(projectId, this.getOrgId() || undefined);
-    }
-    async updateRecommendation(recommendationId, input) {
-        return this.client.updateAIRecommendation(recommendationId, input, this.getOrgId() || undefined);
-    }
-    async auditDomain(input) {
-        return this.client.auditDomain(input, this.getOrgId() || undefined);
-    }
-    async listCompetitors(projectId) {
-        return this.client.listCompetitors(projectId, this.getOrgId() || undefined);
-    }
-    async addCompetitor(input) {
-        return this.client.addCompetitor(input, this.getOrgId() || undefined);
-    }
-    async deleteCompetitor(competitorId) {
-        return this.client.deleteCompetitor(competitorId, this.getOrgId() || undefined);
-    }
-    async getCompetitorGapIntelligence(projectId) {
-        return this.client.getCompetitorGapIntelligence(projectId, this.getOrgId() || undefined);
-    }
-}
-export class InsightsNamespace {
-    client;
-    constructor(client) {
-        this.client = client;
-    }
-    async getRealtime(projectId, window = '24h') {
-        return this.client.getInsightsRealtime(projectId, window);
-    }
-    async getMetrics(projectId, range = '7d') {
-        return this.client.getInsightsMetrics(projectId, range);
-    }
-    async getPrivacySettings(projectId) {
-        return this.client.getPrivacySettings(projectId);
-    }
-    async updatePrivacySettings(projectId, input) {
-        return this.client.updatePrivacySettings(projectId, input);
-    }
-    async track(payload) {
-        return this.client.collectEvent(payload);
-    }
-}
-export class StudioNamespace {
-    client;
-    getOrgId;
-    constructor(client, getOrgId) {
-        this.client = client;
-        this.getOrgId = getOrgId;
-    }
-    /**
-     * Retrieves full headless page payload (compiled HTML, Markdown, Schema JSON-LD, AST blocks).
-     */
-    async getPage(slugOrId) {
-        return this.client.getStudioHeadlessPage(slugOrId, this.getOrgId() || undefined);
-    }
-    /**
-     * Imports content (Markdown with frontmatter, WordPress WXR XML, or AST JSON) into a PageDocument.
-     */
-    async importContent(input) {
-        return this.client.importStudioHeadlessContent(input, this.getOrgId() || undefined);
-    }
-    /**
-     * Exports a PageDocument locally or via AST converter into any supported format.
-     */
-    exportPage(doc, format = 'markdown', options) {
-        return exportPageDocument(doc, format, options);
-    }
-    /**
-     * Fetches real-time cookieless Private Insights Telemetry™ metrics for a published Studio page.
-     */
-    async getAnalytics(slug, range = '7d') {
-        return this.client.getStudioAnalytics(slug, range, this.getOrgId() || undefined);
-    }
-    /**
-     * Uploads an asset (WebP, SVG, PNG, ICO, WOFF2) to self-hosted, content-addressable storage.
-     */
-    async uploadAsset(file) {
-        return this.client.uploadStudioMediaAsset(file, this.getOrgId() || undefined);
-    }
-}
-export class WebhooksNamespace {
-    client;
-    getOrgId;
-    constructor(client, getOrgId) {
-        this.client = client;
-        this.getOrgId = getOrgId;
-    }
-    async list() {
-        return this.client.listWebhooks(this.getOrgId() || undefined);
-    }
-    async create(input) {
-        const res = await this.client.createWebhook(input, this.getOrgId() || undefined);
-        return res.endpoint;
-    }
-    async update(webhookId, input) {
-        const res = await this.client.updateWebhook(webhookId, input, this.getOrgId() || undefined);
-        return res.endpoint;
-    }
-    async delete(webhookId) {
-        return this.client.deleteWebhook(webhookId, this.getOrgId() || undefined);
-    }
-    async test(webhookId) {
-        const res = await this.client.testWebhook(webhookId, this.getOrgId() || undefined);
-        return res.result;
-    }
-    async listDeliveries(webhookId) {
-        return this.client.listWebhookDeliveries(webhookId, this.getOrgId() || undefined);
-    }
-}
-export class KeysNamespace {
-    client;
-    getOrgId;
-    constructor(client, getOrgId) {
-        this.client = client;
-        this.getOrgId = getOrgId;
-    }
-    async list() {
-        return this.client.listApiKeys(this.getOrgId() || undefined);
-    }
-    async create(input) {
-        return this.client.createApiKey(input, this.getOrgId() || undefined);
-    }
-    async revoke(keyId) {
-        return this.client.revokeApiKey(keyId, this.getOrgId() || undefined);
-    }
-}
-export class ProjectsNamespace {
-    client;
-    getOrgId;
-    constructor(client, getOrgId) {
-        this.client = client;
-        this.getOrgId = getOrgId;
-    }
-    async list() {
-        return this.client.listProjects(this.getOrgId() || undefined);
-    }
-    async create(input) {
-        return this.client.createProject(input, this.getOrgId() || undefined);
-    }
-    async get(projectId) {
-        return this.client.getProject(projectId, this.getOrgId() || undefined);
-    }
-    async update(projectId, input) {
-        return this.client.updateProject(projectId, input, this.getOrgId() || undefined);
-    }
-    async delete(projectId) {
-        return this.client.deleteProject(projectId, this.getOrgId() || undefined);
-    }
-}
-export class MCPNamespace {
-    baseUrl;
-    getApiKey;
-    getOrgId;
-    constructor(baseUrl, getApiKey, getOrgId) {
-        this.baseUrl = baseUrl;
-        this.getApiKey = getApiKey;
-        this.getOrgId = getOrgId;
-    }
-    getConfig(clientType = 'cursor', options) {
-        const key = this.getApiKey() || 'YOUR_WORKSPACE_API_KEY';
-        const org = this.getOrgId() || 'YOUR_ORGANIZATION_ID';
-        const command = options?.binaryPath ? options.binaryPath.split(' ')[0] : 'npx';
-        const args = options?.binaryPath ? options.binaryPath.split(' ').slice(1) : ['-y', '@digiwebscape/mcp'];
-        const sseUrl = options?.sseUrl || `${this.baseUrl}/v1/mcp/sse`;
-        if (clientType === 'cursor') {
-            return {
-                clientType: 'cursor',
-                config: {
-                    mcpServers: {
-                        'digiwebscape': {
-                            command,
-                            args,
-                            env: {
-                                DWS_API_KEY: key,
-                                DWS_ORG_ID: org,
-                                DWS_API_URL: this.baseUrl
-                            }
-                        }
-                    }
-                },
-                instructions: 'Add this snippet to your Cursor configuration at .cursor/mcp.json'
-            };
-        }
-        if (clientType === 'claude') {
-            return {
-                clientType: 'claude',
-                config: {
-                    mcpServers: {
-                        'digiwebscape': {
-                            command,
-                            args,
-                            env: {
-                                DWS_API_KEY: key,
-                                DWS_ORG_ID: org,
-                                DWS_API_URL: this.baseUrl
-                            }
-                        }
-                    }
-                },
-                instructions: 'Paste this snippet into ~/Library/Application Support/Claude/claude_desktop_config.json (macOS) or %APPDATA%\\Claude\\claude_desktop_config.json (Windows)'
-            };
-        }
-        if (clientType === 'cline') {
-            return {
-                clientType: 'cline',
-                config: {
-                    mcpServers: {
-                        'digiwebscape': {
-                            command,
-                            args,
-                            env: {
-                                DWS_API_KEY: key,
-                                DWS_ORG_ID: org,
-                                DWS_API_URL: this.baseUrl
-                            }
-                        }
-                    }
-                },
-                instructions: 'Configure this in VS Code under Cline MCP settings.'
-            };
-        }
-        // Generic / SSE swarm
-        return {
-            clientType: 'generic',
-            config: {
-                server_url: sseUrl,
-                transport: 'sse',
-                headers: {
-                    Authorization: `Bearer ${key}`,
-                    'x-organization-id': org
-                }
-            },
-            instructions: 'Use this endpoint and authorization headers for remote agent swarms and SSE transport.'
-        };
-    }
-}
-/**
- * Isomorphic, constant-time verification of webhook signatures conforming to the
- * Standard Webhooks specification using the Web Crypto API.
- */
-export async function verifyWebhookSignature(payload, signatureHeader, secret, toleranceSeconds = 300) {
-    if (!signatureHeader || !secret) {
-        return false;
-    }
-    const parts = signatureHeader.split(',');
-    let timestamp = 0;
-    let receivedSignature = '';
-    for (const part of parts) {
-        const trimmed = part.trim();
-        if (trimmed.startsWith('t=')) {
-            timestamp = parseInt(trimmed.slice(2), 10);
-        }
-        else if (trimmed.startsWith('v1=')) {
-            receivedSignature = trimmed.slice(3);
-        }
-    }
-    if (!timestamp || !receivedSignature || isNaN(timestamp)) {
-        return false;
-    }
-    const now = Math.floor(Date.now() / 1000);
-    if (Math.abs(now - timestamp) > toleranceSeconds) {
-        return false;
-    }
-    try {
-        const encoder = new TextEncoder();
-        const cleanSecret = secret.startsWith('whsec_') ? secret.slice(6) : secret;
-        const keyData = encoder.encode(cleanSecret);
-        const cryptoKey = await crypto.subtle.importKey('raw', keyData, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-        const signedPayload = `${timestamp}.${payload}`;
-        const signatureBuffer = await crypto.subtle.sign('HMAC', cryptoKey, encoder.encode(signedPayload));
-        const hashArray = Array.from(new Uint8Array(signatureBuffer));
-        const expectedSignature = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
-        if (expectedSignature.length !== receivedSignature.length) {
-            return false;
-        }
-        let result = 0;
-        for (let i = 0; i < expectedSignature.length; i++) {
-            result |= expectedSignature.charCodeAt(i) ^ receivedSignature.charCodeAt(i);
-        }
-        return result === 0;
-    }
-    catch {
-        return false;
-    }
-}
-export { ApiError };
-//# sourceMappingURL=index.js.map
+var ApiError=class extends Error{constructor(code,message,status,requestId,details){super(message);this.code=code;this.status=status;this.requestId=requestId;this.details=details;this.name="ApiError"}};function findInvalidHealthFields(data){if(typeof data!="object"||data===null)return["response"];let health=data,isOptionalString=value=>value===void 0||typeof value=="string",invalid=[];return typeof health.ok!="boolean"&&invalid.push("ok"),typeof health.request_id!="string"&&invalid.push("request_id"),typeof health.timestamp!="string"&&invalid.push("timestamp"),isOptionalString(health.version)||invalid.push("version"),isOptionalString(health.environment)||invalid.push("environment"),health.database!==void 0&&!["connected","disconnected","simulated"].includes(health.database)&&invalid.push("database"),invalid}var ApiClient=class{baseUrl;fetchFn;activeOrganizationId=null;apiKey=null;constructor(options={}){this.baseUrl=options.baseUrl?options.baseUrl.replace(/\/$/,""):"";let rawFetch=options.fetch||globalThis.fetch;this.fetchFn=typeof rawFetch=="function"?rawFetch.bind(globalThis):globalThis.fetch.bind(globalThis),this.activeOrganizationId=options.activeOrganizationId||null,this.apiKey=options.apiKey||null}setApiKey(apiKey){this.apiKey=apiKey}getApiKey(){return this.apiKey}setActiveOrganizationId(orgId){this.activeOrganizationId=orgId}getActiveOrganizationId(){return this.activeOrganizationId}getBaseUrl(){return this.baseUrl}resolveAssetUrl(url){if(!url)return"";if(url.startsWith("data:")||url.startsWith("http://")||url.startsWith("https://"))return url;let cleanPath=url.startsWith("/")?url:`/${url}`;return this.baseUrl?`${this.baseUrl}${cleanPath}`:cleanPath}async request(path,init){let url=`${this.baseUrl}${path.startsWith("/")?path:`/${path}`}`,headers=new Headers(init?.headers);!headers.has("Content-Type")&&init?.body&&typeof init.body=="string"&&headers.set("Content-Type","application/json"),headers.has("X-Requested-With")||headers.set("X-Requested-With","XMLHttpRequest"),this.activeOrganizationId&&!headers.has("x-organization-id")&&headers.set("x-organization-id",this.activeOrganizationId),this.apiKey&&!headers.has("Authorization")&&headers.set("Authorization",`Bearer ${this.apiKey}`);try{let response=await this.fetchFn(url,{...init,headers,credentials:init?.credentials||"include"}),requestId=response.headers.get("x-request-id")||void 0;if(!response.ok){let errorCode="REQUEST_FAILED",errorMessage=`HTTP ${response.status}: ${response.statusText}`,details;try{let errorJson=await response.json();errorJson?.error&&(errorCode=errorJson.error.code||errorCode,errorMessage=errorJson.error.message||errorMessage,details=errorJson.error.details)}catch{}throw(response.status===502||response.status===503||response.status===504)&&errorCode==="REQUEST_FAILED"&&(errorCode="EDGE_API_UNAVAILABLE",errorMessage="The DigiWebscape API Worker is unreachable on port 8787. Please ensure the backend service is running."),new ApiError(errorCode,errorMessage,response.status,requestId,details)}return response.status===204?void 0:await response.json()}catch(err){if(err instanceof ApiError)throw err;let rawMessage=err instanceof Error?err.message:"Network communication failed";if(typeof navigator<"u"&&!navigator.onLine)throw new ApiError("OFFLINE","You are currently offline. Please check your internet connection.",0);let isConnectionRefused=rawMessage.toLowerCase().includes("failed to fetch")||rawMessage.toLowerCase().includes("networkerror")||rawMessage.toLowerCase().includes("econnrefused");throw new ApiError(isConnectionRefused?"EDGE_API_UNAVAILABLE":"NETWORK_ERROR",isConnectionRefused?"Unable to connect to the DigiWebscape Edge API. Please ensure the API is running on port 8787.":rawMessage,0)}}async requestText(path,init){let url=`${this.baseUrl}${path.startsWith("/")?path:`/${path}`}`,headers=new Headers(init?.headers);headers.has("X-Requested-With")||headers.set("X-Requested-With","XMLHttpRequest"),this.activeOrganizationId&&!headers.has("x-organization-id")&&headers.set("x-organization-id",this.activeOrganizationId),this.apiKey&&!headers.has("Authorization")&&headers.set("Authorization",`Bearer ${this.apiKey}`);try{let response=await this.fetchFn(url,{...init,headers,credentials:init?.credentials||"include"}),requestId=response.headers.get("x-request-id")||void 0;if(!response.ok){let errorCode="REQUEST_FAILED",errorMessage=`HTTP ${response.status}: ${response.statusText}`,details;try{let errorJson=await response.json();errorJson?.error&&(errorCode=errorJson.error.code||errorCode,errorMessage=errorJson.error.message||errorMessage,details=errorJson.error.details)}catch{}throw new ApiError(errorCode,errorMessage,response.status,requestId,details)}return await response.text()}catch(err){throw err instanceof ApiError?err:new ApiError("NETWORK_ERROR",err instanceof Error?err.message:"Network communication failed",0)}}async getHealth(){let data=await this.request("/api/health"),invalidFields=findInvalidHealthFields(data);if(invalidFields.length>0)throw new ApiError("INVALID_RESPONSE_SHAPE","Server returned invalid health response shape",200,void 0,invalidFields);return data}async signup(input){return this.request("/v1/auth/signup",{method:"POST",body:JSON.stringify(input)})}async login(input){return this.request("/v1/auth/login",{method:"POST",body:JSON.stringify(input)})}async logout(){await this.request("/v1/auth/logout",{method:"POST"})}async getMe(){return this.request("/v1/auth/me",{method:"GET"})}async updateProfile(input){return this.request("/v1/auth/me",{method:"PATCH",body:JSON.stringify(input)})}async requestEmailChange(newEmail){return this.request("/v1/auth/email/request-change",{method:"POST",body:JSON.stringify({new_email:newEmail})})}async confirmEmailChange(newEmail,otp){return this.request("/v1/auth/email/confirm-change",{method:"POST",body:JSON.stringify({new_email:newEmail,otp})})}getOAuthStartUrl(provider,options){let u=new URL(`${this.baseUrl}/v1/auth/oauth/${provider}/start`,window.location.origin);return options?.ageConfirmed&&u.searchParams.set("age_confirmed","true"),options?.redirectTo&&u.searchParams.set("redirect",options.redirectTo),u.toString()}async verifyEmail(token){return this.request("/v1/auth/verify-email",{method:"POST",body:JSON.stringify({token})})}async resendVerification(email){return this.request("/v1/auth/resend-verification",{method:"POST",body:JSON.stringify({email})})}async requestRecovery(email){return this.request("/v1/auth/recovery",{method:"POST",body:JSON.stringify({email})})}async resetPassword(token,newPassword){return this.request("/v1/auth/reset-password",{method:"POST",body:JSON.stringify({token,new_password:newPassword})})}async listOrganizations(){return(await this.request("/v1/organizations",{method:"GET"})).organizations}async createOrganization(input){return(await this.request("/v1/organizations",{method:"POST",body:JSON.stringify(input)})).organization}async getOrganization(orgId){return(await this.request(`/v1/organizations/${orgId}`,{method:"GET"})).organization}async updateOrganization(orgId,input){return(await this.request(`/v1/organizations/${orgId}`,{method:"PATCH",body:JSON.stringify(input)})).organization}async deleteOrganization(orgId,confirm){return this.request(`/v1/organizations/${orgId}`,{method:"DELETE",headers:{"x-organization-id":orgId},body:JSON.stringify({confirm})})}async listMembers(orgId){return(await this.request(`/v1/organizations/${orgId}/members`,{method:"GET"})).members}async inviteMember(orgId,input){return(await this.request(`/v1/organizations/${orgId}/members`,{method:"POST",body:JSON.stringify(input)})).member}async updateMemberRole(orgId,memberId,input){return(await this.request(`/v1/organizations/${orgId}/members/${memberId}`,{method:"PATCH",body:JSON.stringify(input)})).member}async removeMember(orgId,memberId){await this.request(`/v1/organizations/${orgId}/members/${memberId}`,{method:"DELETE"})}async exportWorkspaceData(orgId){return this.request(`/v1/organizations/${encodeURIComponent(orgId)}/export`,{method:"GET"})}async exportWorkspaceDataCsv(orgId){return this.requestText(`/v1/organizations/${encodeURIComponent(orgId)}/export?format=csv`,{method:"GET"})}async listProjects(orgId){let headers=orgId?{"x-organization-id":orgId}:void 0;return(await this.request("/v1/projects",{method:"GET",headers})).projects}async createProject(input,orgId){let headers=orgId?{"x-organization-id":orgId}:void 0;return(await this.request("/v1/projects",{method:"POST",body:JSON.stringify(input),headers})).project}async getProject(projectId,orgId){let headers=orgId?{"x-organization-id":orgId}:void 0;return(await this.request(`/v1/projects/${projectId}`,{method:"GET",headers})).project}async updateProject(projectId,input,orgId){let headers=orgId?{"x-organization-id":orgId}:void 0;return(await this.request(`/v1/projects/${projectId}`,{method:"PATCH",body:JSON.stringify(input),headers})).project}async deleteProject(projectId,orgId){let headers=orgId?{"x-organization-id":orgId}:void 0;return this.request(`/v1/projects/${projectId}`,{method:"DELETE",headers})}async listAIPrompts(projectId,category,orgId){let headers=orgId?{"x-organization-id":orgId}:void 0,query=new URLSearchParams({project_id:projectId});return category&&query.set("category",category),(await this.request(`/v1/ai/prompts?${query.toString()}`,{method:"GET",headers})).prompts}async createAIPrompt(input,orgId){let headers=orgId?{"x-organization-id":orgId}:void 0;return(await this.request("/v1/ai/prompts",{method:"POST",body:JSON.stringify(input),headers})).prompt}async deleteAIPrompt(promptId,orgId){let headers=orgId?{"x-organization-id":orgId}:void 0;await this.request(`/v1/ai/prompts/${promptId}`,{method:"DELETE",headers})}async updateAIPrompt(promptId,input,orgId){let headers=orgId?{"x-organization-id":orgId}:void 0;return(await this.request(`/v1/ai/prompts/${promptId}`,{method:"PATCH",body:JSON.stringify(input),headers})).prompt}async runAICheck(input,orgId){let headers=orgId?{"x-organization-id":orgId}:void 0;return(await this.request("/v1/ai/checks/run",{method:"POST",body:JSON.stringify(input),headers})).comparison}async listAIRuns(projectId,orgId){let headers=orgId?{"x-organization-id":orgId}:void 0;return(await this.request(`/v1/ai/runs?project_id=${projectId}`,{method:"GET",headers})).runs}async getAIRunDetails(runId,orgId){let headers=orgId?{"x-organization-id":orgId}:void 0;return(await this.request(`/v1/ai/runs/${runId}`,{method:"GET",headers})).comparison}async getAIMetrics(projectId,orgId){let headers=orgId?{"x-organization-id":orgId}:void 0;return(await this.request(`/v1/ai/metrics?project_id=${projectId}`,{method:"GET",headers})).metrics}async listAIRecommendations(projectId,orgId){let headers=orgId?{"x-organization-id":orgId}:void 0;return(await this.request(`/v1/ai/recommendations?project_id=${projectId}`,{method:"GET",headers})).recommendations}async updateAIRecommendation(recommendationId,input,orgId){let headers=orgId?{"x-organization-id":orgId}:void 0;await this.request(`/v1/ai/recommendations/${recommendationId}`,{method:"PATCH",body:JSON.stringify(input),headers})}async auditDomain(input,orgId){let headers=orgId?{"x-organization-id":orgId}:void 0;return(await this.request("/v1/ai/audit/domain",{method:"POST",body:JSON.stringify(input),headers})).audit}async getAIProviderStatus(orgId){let headers=orgId?{"x-organization-id":orgId}:void 0;return await this.request("/v1/ai/provider/status",{method:"GET",headers})}async getAIMetricsHistory(projectId,range="30d",orgId){let headers=orgId?{"x-organization-id":orgId}:void 0;return await this.request(`/v1/ai/metrics/history?project_id=${projectId}&range=${range}`,{method:"GET",headers})}async getSchedulerStatus(orgId){let headers=orgId?{"x-organization-id":orgId}:void 0;return await this.request("/v1/ai/scheduler/status",{method:"GET",headers})}async triggerScheduler(input={},orgId){let headers=orgId?{"x-organization-id":orgId}:void 0;return await this.request("/v1/ai/scheduler/trigger",{method:"POST",body:JSON.stringify(input),headers})}async listCompetitors(projectId,orgId){let headers=orgId?{"x-organization-id":orgId}:void 0;return(await this.request(`/v1/ai/competitors?project_id=${encodeURIComponent(projectId)}`,{method:"GET",headers})).competitors}async addCompetitor(input,orgId){let headers=orgId?{"x-organization-id":orgId}:void 0;return(await this.request("/v1/ai/competitors",{method:"POST",body:JSON.stringify(input),headers})).competitor}async deleteCompetitor(competitorId,orgId){let headers=orgId?{"x-organization-id":orgId}:void 0;await this.request(`/v1/ai/competitors/${encodeURIComponent(competitorId)}`,{method:"DELETE",headers})}async getCompetitorGapIntelligence(projectId,orgId){let headers=orgId?{"x-organization-id":orgId}:void 0;return(await this.request(`/v1/ai/competitors/gap-analysis?project_id=${encodeURIComponent(projectId)}`,{method:"GET",headers})).intelligence}async getSubscription(orgId,options){let targetOrg=orgId||this.activeOrganizationId,params=new URLSearchParams;targetOrg&&params.set("organization_id",targetOrg),options?.sync&&params.set("sync","1");let qs=params.toString(),query=qs?`?${qs}`:"",headers=targetOrg?{"x-organization-id":targetOrg}:void 0;return(await this.request(`/v1/billing/subscription${query}`,{method:"GET",headers})).data}async createCheckoutSession(input){return(await this.request("/v1/billing/checkout",{method:"POST",body:JSON.stringify(input),headers:{"x-organization-id":input.organization_id}})).data}async createTopUpCheckoutSession(input){return(await this.request("/v1/billing/topup-checkout",{method:"POST",body:JSON.stringify(input),headers:{"x-organization-id":input.organization_id}})).data}async createCustomerPortalSession(input){return(await this.request("/v1/billing/portal",{method:"POST",body:JSON.stringify(input),headers:{"x-organization-id":input.organization_id}})).data}async activateEvaluationPass(orgId){let targetOrg=orgId||this.activeOrganizationId;return(await this.request("/v1/billing/activate-trial",{method:"POST",body:JSON.stringify({organization_id:targetOrg}),headers:targetOrg?{"x-organization-id":targetOrg}:void 0})).data}async mockActivatePlan(organizationId,planId,status="active"){return(await this.request("/v1/billing/mock-activate",{method:"POST",body:JSON.stringify({organization_id:organizationId,plan_id:planId,status}),headers:{"x-organization-id":organizationId}})).data}async switchPlan(organizationId,planId){return(await this.request("/v1/billing/switch-plan",{method:"POST",body:JSON.stringify({organization_id:organizationId,plan_id:planId,status:"active"}),headers:{"x-organization-id":organizationId}})).data}async getInsightsRealtime(projectId,window2="24h"){return(await this.request(`/v1/insights/realtime?project_id=${encodeURIComponent(projectId)}&window=${encodeURIComponent(window2)}`,{method:"GET"})).data}async getInsightsMetrics(projectId,range="7d"){return(await this.request(`/v1/insights/metrics?project_id=${encodeURIComponent(projectId)}&range=${encodeURIComponent(range)}`,{method:"GET"})).data}async getInsightsCrawlers(projectId,range="7d"){return(await this.request(`/v1/insights/crawlers?project_id=${encodeURIComponent(projectId)}&range=${encodeURIComponent(range)}`,{method:"GET"})).data}async getPrivacySettings(projectId){return(await this.request(`/v1/insights/privacy?project_id=${encodeURIComponent(projectId)}`,{method:"GET"})).data}async updatePrivacySettings(projectId,input){return(await this.request("/v1/insights/privacy",{method:"PATCH",body:JSON.stringify({project_id:projectId,...input})})).data}async deleteAnalyticsData(projectId,confirmDomain){return(await this.request("/v1/insights/privacy/delete",{method:"POST",body:JSON.stringify({project_id:projectId,confirm_domain:confirmDomain})})).data}async getInsightsGoals(projectId,range="7d"){return(await this.request(`/v1/insights/goals?project_id=${encodeURIComponent(projectId)}&range=${encodeURIComponent(range)}`)).data}async getInsightsFriction(projectId,range="7d"){return(await this.request(`/v1/insights/friction?project_id=${encodeURIComponent(projectId)}&range=${encodeURIComponent(range)}`)).data}async getInsightsPromptAttribution(projectId,range="7d"){return(await this.request(`/v1/insights/prompt-attribution?project_id=${encodeURIComponent(projectId)}&range=${encodeURIComponent(range)}`)).data}async exportInsightsCampaignsCsv(projectId,range="7d"){let url=`${this.baseUrl}/v1/insights/export?project_id=${encodeURIComponent(projectId)}&range=${encodeURIComponent(range)}&format=csv`,headers={};this.apiKey&&(headers.Authorization=`Bearer ${this.apiKey}`),this.activeOrganizationId&&(headers["x-organization-id"]=this.activeOrganizationId);let response=await this.fetchFn(url,{method:"GET",credentials:"include",headers});if(!response.ok)throw new Error(`Export failed with status ${response.status}`);return response.text()}async listInsightsShareLinks(projectId){return(await this.request(`/v1/insights/share?project_id=${encodeURIComponent(projectId)}`)).data}async createInsightsShareLink(projectId){return(await this.request("/v1/insights/share",{method:"POST",body:JSON.stringify({project_id:projectId})})).data}async revokeInsightsShareLink(projectId,shareId){return(await this.request(`/v1/insights/share/${encodeURIComponent(shareId)}?project_id=${encodeURIComponent(projectId)}`,{method:"DELETE"})).data}async getPublicSharedInsights(token,range="7d"){return(await this.request(`/v1/public/insights/share/${encodeURIComponent(token)}?range=${encodeURIComponent(range)}`)).data}async collectEvent(payload){return await this.request("/v1/events/collect",{method:"POST",body:JSON.stringify(payload)})}async getPublicAuditClaimInfo(token){return(await this.request(`/v1/public/audit/claim-info?token=${encodeURIComponent(token)}`,{method:"GET"})).data}async claimPublicAudit(input){return this.request("/v1/public/audit/claim",{method:"POST",body:JSON.stringify(input)})}async submitPublicInquiry(input){return this.request("/v1/public/inquiry",{method:"POST",body:JSON.stringify(input)})}async listApiKeys(orgId){let targetOrg=orgId||this.activeOrganizationId;if(!targetOrg)throw new Error("Active organization ID required");return(await this.request(`/v1/organizations/${encodeURIComponent(targetOrg)}/keys`,{method:"GET"})).keys}async createApiKey(input,orgId){let targetOrg=orgId||this.activeOrganizationId;if(!targetOrg)throw new Error("Active organization ID required");return this.request(`/v1/organizations/${encodeURIComponent(targetOrg)}/keys`,{method:"POST",body:JSON.stringify(input)})}async revokeApiKey(keyId,orgId){let targetOrg=orgId||this.activeOrganizationId;if(!targetOrg)throw new Error("Active organization ID required");return this.request(`/v1/organizations/${encodeURIComponent(targetOrg)}/keys/${encodeURIComponent(keyId)}`,{method:"DELETE"})}async listWebhooks(orgId){let targetOrg=orgId||this.activeOrganizationId;if(!targetOrg)throw new Error("Active organization ID required");return(await this.request(`/v1/organizations/${encodeURIComponent(targetOrg)}/webhooks`,{method:"GET"})).endpoints}async createWebhook(input,orgId){let targetOrg=orgId||this.activeOrganizationId;if(!targetOrg)throw new Error("Active organization ID required");return this.request(`/v1/organizations/${encodeURIComponent(targetOrg)}/webhooks`,{method:"POST",body:JSON.stringify(input)})}async updateWebhook(webhookId,input,orgId){let targetOrg=orgId||this.activeOrganizationId;if(!targetOrg)throw new Error("Active organization ID required");return this.request(`/v1/organizations/${encodeURIComponent(targetOrg)}/webhooks/${encodeURIComponent(webhookId)}`,{method:"PATCH",body:JSON.stringify(input)})}async deleteWebhook(webhookId,orgId){let targetOrg=orgId||this.activeOrganizationId;if(!targetOrg)throw new Error("Active organization ID required");return this.request(`/v1/organizations/${encodeURIComponent(targetOrg)}/webhooks/${encodeURIComponent(webhookId)}`,{method:"DELETE"})}async testWebhook(webhookId,orgId){let targetOrg=orgId||this.activeOrganizationId;if(!targetOrg)throw new Error("Active organization ID required");return this.request(`/v1/organizations/${encodeURIComponent(targetOrg)}/webhooks/${encodeURIComponent(webhookId)}/test`,{method:"POST"})}async listWebhookDeliveries(webhookId,orgId){let targetOrg=orgId||this.activeOrganizationId;if(!targetOrg)throw new Error("Active organization ID required");return(await this.request(`/v1/organizations/${encodeURIComponent(targetOrg)}/webhooks/${encodeURIComponent(webhookId)}/deliveries`,{method:"GET"})).deliveries}async getStudioHeadlessPage(slugOrId,orgId){let targetOrg=orgId||this.activeOrganizationId,query=new URLSearchParams({slug:slugOrId});return targetOrg&&query.set("tenantId",targetOrg),(await this.request(`/v1/studio/headless/page?${query.toString()}`,{method:"GET"})).data}async importStudioHeadlessContent(input,orgId){let targetOrg=orgId||this.activeOrganizationId||input.tenantId,payload={...input,tenantId:targetOrg};return(await this.request("/v1/studio/headless/import",{method:"POST",body:JSON.stringify(payload)})).data}async getStudioManifest(params){let query=new URLSearchParams;params?.domain&&query.set("domain",params.domain),params?.brand&&query.set("brand",params.brand),params?.slug&&query.set("slug",params.slug);let queryString=query.toString(),path=`/v1/studio/manifest${queryString?`?${queryString}`:""}`;return(await this.request(path,{method:"GET"})).data}async getStudioAnalytics(slug,rangeOrOptions,orgId){let range="7d",blockIds,targetOrg=orgId||this.activeOrganizationId;typeof rangeOrOptions=="object"&&rangeOrOptions!==null?(rangeOrOptions.range&&(range=rangeOrOptions.range),rangeOrOptions.blockIds&&(blockIds=rangeOrOptions.blockIds),rangeOrOptions.orgId&&(targetOrg=rangeOrOptions.orgId)):typeof rangeOrOptions=="string"&&(range=rangeOrOptions);let query=new URLSearchParams({slug,range});return blockIds&&blockIds.length>0&&query.set("blockIds",blockIds.join(",")),targetOrg&&query.set("tenantId",targetOrg),(await this.request(`/v1/studio/analytics?${query.toString()}`,{method:"GET"})).data}async uploadStudioMediaAsset(file,orgId){let targetOrg=orgId||this.activeOrganizationId,payload={...file,tenantId:targetOrg};return this.request("/v1/studio/assets/upload",{method:"POST",body:JSON.stringify(payload)})}async listStudioMediaAssets(orgId){let targetOrg=orgId||this.activeOrganizationId,query=targetOrg?`?tenantId=${encodeURIComponent(targetOrg)}`:"";return(await this.request(`/v1/studio/assets${query}`,{method:"GET"})).data}async deleteStudioMediaAsset(hash,options){let query=new URLSearchParams,targetOrg=options?.orgId||this.activeOrganizationId;targetOrg&&query.set("tenantId",targetOrg),options?.force&&query.set("force","true"),await this.request(`/v1/studio/assets/${encodeURIComponent(hash)}?${query.toString()}`,{method:"DELETE"})}async listStudioTemplates(params){let query=new URLSearchParams,targetOrg=params?.orgId||this.activeOrganizationId;targetOrg&&query.set("tenantId",targetOrg),params?.projectId&&query.set("projectId",params.projectId),params?.surface&&query.set("surface",params.surface);let qs=query.toString();return(await this.request(qs?`/v1/studio/templates?${qs}`:"/v1/studio/templates",{method:"GET"})).data?.templates||[]}async runStudioReadinessWizard(payload){return(await this.request("/v1/studio/readiness-wizard",{method:"POST",body:JSON.stringify({...payload,tenantId:payload.tenantId||this.activeOrganizationId||void 0})})).data}async getAtpInventory(sku,headersInit){let path=sku?`/v1/atp/catalog/inventory?sku=${encodeURIComponent(sku)}`:"/v1/atp/catalog/inventory";return this.request(path,{method:"GET",headers:headersInit})}async reserveAtpOrder(input,headersInit){return this.request("/v1/atp/orders/reserve",{method:"POST",headers:headersInit,body:JSON.stringify(input)})}async getAtpReservation(reservationId,headersInit){return this.request(`/v1/atp/orders/reserve/${encodeURIComponent(reservationId)}`,{method:"GET",headers:headersInit})}async createCommerceCheckoutSession(input,headersInit){return this.request("/v1/commerce/checkout/session",{method:"POST",headers:headersInit,body:JSON.stringify(input)})}async listCommerceProducts(orgId,projectId){let params=new URLSearchParams;projectId&&params.set("project_id",projectId);let qs=params.toString(),headers=orgId?{"x-organization-id":orgId}:void 0;return(await this.request(`/v1/commerce/products${qs?`?${qs}`:""}`,{headers})).data?.products||[]}async createCommerceProduct(input,orgId){let headers=orgId?{"x-organization-id":orgId}:void 0;return(await this.request("/v1/commerce/products",{method:"POST",headers,body:JSON.stringify(input)})).data.product}async deleteCommerceProduct(productId,orgId){let headers=orgId?{"x-organization-id":orgId}:void 0;await this.request(`/v1/commerce/products/${encodeURIComponent(productId)}`,{method:"DELETE",headers})}async getFormSubmissions(projectId,includeSpam=!1,orgId){let query=new URLSearchParams({projectId,includeSpam:String(includeSpam)}),targetOrg=orgId||this.activeOrganizationId;return targetOrg&&query.set("tenantId",targetOrg),(await this.request(`/v1/forms/submissions?${query.toString()}`)).data}async getFormSchemas(projectId,orgId){let query=new URLSearchParams({projectId}),targetOrg=orgId||this.activeOrganizationId;return targetOrg&&query.set("tenantId",targetOrg),(await this.request(`/v1/forms/schemas?${query.toString()}`)).data}async saveFormSchema(input,orgId){let targetOrg=orgId||this.activeOrganizationId||input.tenantId;return this.request("/v1/forms/schemas",{method:"POST",body:JSON.stringify({...input,tenantId:targetOrg})})}async getBookingReservations(projectId,orgId){let query=new URLSearchParams;projectId&&query.set("projectId",projectId);let targetOrg=orgId||this.activeOrganizationId;return targetOrg&&query.set("tenantId",targetOrg),(await this.request(`/v1/booking/reservations?${query.toString()}`)).data||[]}async getBookingSchedules(projectId,orgId){let query=new URLSearchParams({projectId}),targetOrg=orgId||this.activeOrganizationId;return targetOrg&&query.set("tenantId",targetOrg),(await this.request(`/v1/booking/schedules?${query.toString()}`)).data}async saveBookingSchedule(input,orgId){let targetOrg=orgId||this.activeOrganizationId||input.tenantId;return this.request("/v1/booking/schedules",{method:"POST",body:JSON.stringify({...input,tenantId:targetOrg})})}async listDeployments(tenantId){let targetTenant=tenantId||this.activeOrganizationId,query=new URLSearchParams;return targetTenant&&query.set("tenantId",targetTenant),(await this.request(`/v1/hosting/deployments?${query.toString()}`)).data}async deploySite(input,orgId){let targetOrg=orgId||this.activeOrganizationId||input.tenantId;return this.request("/v1/hosting/deploy",{method:"POST",body:JSON.stringify({...input,tenantId:targetOrg})})}async deleteDeployment(id,tenantId){let targetTenant=tenantId||this.activeOrganizationId,query=new URLSearchParams({id});return targetTenant&&query.set("tenantId",targetTenant),this.request(`/v1/hosting/deployments?${query.toString()}`,{method:"DELETE"})}async checkSubdomainAvailability(slug){return(await this.request(`/v1/hosting/check-subdomain?slug=${encodeURIComponent(slug)}`)).data}async listCustomDomains(projectId,orgId){let query=new URLSearchParams({projectId}),targetOrg=orgId||this.activeOrganizationId;return targetOrg&&query.set("tenantId",targetOrg),(await this.request(`/v1/hosting/domains?${query.toString()}`)).data}async addCustomDomain(projectIdOrInput,hostname,orgId){let body=typeof projectIdOrInput=="string"?{projectId:projectIdOrInput,hostname,tenantId:orgId||this.activeOrganizationId}:{...projectIdOrInput,tenantId:orgId||this.activeOrganizationId||projectIdOrInput.tenantId};return(await this.request("/v1/hosting/domains",{method:"POST",body:JSON.stringify(body)})).data}async verifyCustomDomain(idOrInput,hostname,orgId){let body=typeof idOrInput=="string"?{id:idOrInput,hostname,tenantId:orgId||this.activeOrganizationId}:{id:idOrInput.domainId||idOrInput.id,hostname:idOrInput.hostname,tenantId:orgId||this.activeOrganizationId||idOrInput.tenantId};return(await this.request("/v1/hosting/domains/verify",{method:"POST",body:JSON.stringify(body)})).data}async deleteCustomDomain(domainId,orgId){let query=new URLSearchParams({id:domainId}),targetOrg=orgId||this.activeOrganizationId;return targetOrg&&query.set("tenantId",targetOrg),this.request(`/v1/hosting/domains?${query.toString()}`,{method:"DELETE"})}async getBenchmarkCorridor(category){return(await this.request(`/v1/ai/benchmarks/corridor?category=${encodeURIComponent(category)}`)).data}async getBenchmarkDriftAlerts(projectId){return(await this.request(`/v1/ai/benchmarks/drift-alerts?project_id=${encodeURIComponent(projectId)}`)).data}async triggerBenchmarkSweep(input){let body={project_id:input.project_id||input.projectId,category:input.category};return(await this.request("/v1/ai/benchmarks/sweep",{method:"POST",body:JSON.stringify(body)})).data}};function convertPageDocumentToMarkdown(doc,siteOrigin){let origin=siteOrigin||`https://${doc.slug||"site"}.beamup.page`,createdDate=doc.createdAt||new Date().toISOString(),locale=doc.locale||doc.localization?.currentLocale||"en",geoScore=doc.geoScore||90,md=`---
+title: "${(doc.title||"Untitled Publication").replace(/"/g,'\\"')}"
+slug: "${doc.slug||"page"}"
+description: "${(doc.metaDescription||"").replace(/"/g,'\\"')}"
+date: "${createdDate}"
+surfaceType: "${doc.surfaceType||"landing_page"}"
+locale: "${locale}"
+geoScore: ${geoScore}
+canonicalUrl: "${origin}"
+generator: "Content Architecture Studio\u2122 \xB7 DigiWebscape\u2122"
+---
+
+`;md+=`# ${doc.title||"Untitled Publication"}
+
+`,doc.metaDescription&&(md+=`> ${doc.metaDescription}
+
+`);for(let block of doc.blocks||[]){let p=block.props||{};switch(block.type){case"bio-profile-header":{let normalizedTitle=(doc.title||"").trim().toLowerCase(),normalizedDisplay=(p.displayName||"").trim().toLowerCase();p.displayName&&normalizedDisplay!==normalizedTitle?md+=`### ${p.displayName}${p.isVerified?" \u2713":""}
+`:p.isVerified&&(md+=`*Verified Profile \u2713*
+`),p.handle&&(md+=`**${p.handle}**`),p.location&&(md+=` \xB7 *${p.location}*`),(p.handle||p.location)&&(md+=`
+
+`),p.bioText&&(md+=`${p.bioText}
+
+`);break}case"social-strip":{if(Array.isArray(p.links)&&p.links.length>0){md+=`#### Connect & Follow
+
+`;for(let l of p.links){let label=l.platform?l.platform.charAt(0).toUpperCase()+l.platform.slice(1):"Link";md+=`- [${label}](${l.url||"#"})
+`}md+=`
+`}break}case"bio-link-button":{let title=p.title||"Action Link",url=p.url||"#",subtitle=p.subtitle?` \u2014 *${p.subtitle}*`:"";md+=`- [${title}](${url})${subtitle}
+
+`;break}case"commerce-product-card":{let title=p.title||"Product Offering",price=p.price!==void 0?`${p.currency||"USD"} $${p.price}`:"";if(md+=`### ${title}${price?` \u2014 ${price}`:""}
+
+`,p.description&&(md+=`${p.description}
+
+`),p.buyUrl&&(md+=`[Purchase Now](${p.buyUrl})
+
+`),Array.isArray(p.variants)&&p.variants.length>0){md+=`**Available Options:**
+`;for(let v of p.variants)md+=`- ${v.name}: $${v.price}
+`;md+=`
+`}break}case"hero-obsidian":{p.headline&&(md+=`## ${p.headline}
+
+`),p.subheadline&&(md+=`${p.subheadline}
+
+`),p.primaryCtaText&&p.primaryCtaUrl&&(md+=`[${p.primaryCtaText}](${p.primaryCtaUrl}) `),p.secondaryCtaText&&p.secondaryCtaUrl&&(md+=`[${p.secondaryCtaText}](${p.secondaryCtaUrl})`),(p.primaryCtaText||p.secondaryCtaText)&&(md+=`
+
+`);break}case"faq-accordion":{if(p.headline&&(md+=`### ${p.headline}
+
+`),Array.isArray(p.items))for(let item of p.items)item.question&&(md+=`#### Q: ${item.question}
+`),item.answer&&(md+=`${item.answer}
+
+`);break}case"booking-calendar-slot":{md+=`### ${p.title||"Schedule an Appointment"}
+
+`,p.description&&(md+=`${p.description}
+
+`),p.calendarSlug&&(md+=`[Book Session on Sovereign Edge Mesh](${origin}/booking/${p.calendarSlug})
+
+`);break}case"contact-inquiry-form":{md+=`### ${p.title||"Get in Touch"}
+
+`,p.description&&(md+=`${p.description}
+
+`),md+=`*Interactive contact form available at ${origin}*
+
+`;break}case"cta-banner":{p.headline&&(md+=`### ${p.headline}
+
+`),p.buttonText&&p.buttonUrl&&(md+=`[${p.buttonText}](${p.buttonUrl})
+
+`);break}case"media-embed":{p.caption&&(md+=`*${p.caption}*
+`),p.embedUrl&&(md+=`[View Media Asset](${p.embedUrl})
+
+`);break}case"portfolio-hub":{if(p.headline&&(md+=`### ${p.headline}
+
+`),p.description&&(md+=`${p.description}
+
+`),Array.isArray(p.items))for(let item of p.items)md+=`#### [${item.title||"Project"}](${item.linkUrl||"#"}):
+`,item.description&&(md+=`${item.description}
+
+`);break}default:{p.headline&&(md+=`## ${p.headline}
+
+`),p.subheadline&&(md+=`${p.subheadline}
+
+`),p.title&&(md+=`### ${p.title}
+
+`),p.body&&(md+=`${p.body}
+
+`),p.content&&(md+=`${p.content}
+
+`);break}}}return md+=`---
+*Exported via DigiWebscape Studio (Content Architecture Studio\u2122).*
+`,md}function convertPageDocumentToWxr(doc,siteOrigin){let origin=siteOrigin||`https://${doc.slug||"site"}.beamup.page`,pubDate=new Date(doc.createdAt||Date.now()).toUTCString(),cleanTitle=(doc.title||"Untitled Publication").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"),cleanDescription=(doc.metaDescription||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"),postName=doc.slug||"page",htmlBody="";for(let block of doc.blocks||[]){let p=block.props||{};block.type==="hero-obsidian"&&p.headline?(htmlBody+=`<!-- wp:heading {"level":1} -->
+<h1>${p.headline}</h1>
+<!-- /wp:heading -->
+
+`,p.subheadline&&(htmlBody+=`<!-- wp:paragraph -->
+<p>${p.subheadline}</p>
+<!-- /wp:paragraph -->
+
+`)):block.type==="bio-profile-header"&&p.displayName?(htmlBody+=`<!-- wp:heading {"level":2} -->
+<h2>${p.displayName}</h2>
+<!-- /wp:heading -->
+
+`,p.bioText&&(htmlBody+=`<!-- wp:paragraph -->
+<p>${p.bioText}</p>
+<!-- /wp:paragraph -->
+
+`)):block.type==="commerce-product-card"&&p.title?(htmlBody+=`<!-- wp:heading {"level":3} -->
+<h3>${p.title} - $${p.price||0}</h3>
+<!-- /wp:heading -->
+
+`,p.description&&(htmlBody+=`<!-- wp:paragraph -->
+<p>${p.description}</p>
+<!-- /wp:paragraph -->
+
+`)):p.headline||p.title?(htmlBody+=`<!-- wp:heading {"level":2} -->
+<h2>${p.headline||p.title}</h2>
+<!-- /wp:heading -->
+
+`,(p.body||p.content)&&(htmlBody+=`<!-- wp:paragraph -->
+<p>${p.body||p.content}</p>
+<!-- /wp:paragraph -->
+
+`)):(p.body||p.content)&&(htmlBody+=`<!-- wp:paragraph -->
+<p>${p.body||p.content}</p>
+<!-- /wp:paragraph -->
+
+`)}let astJsonEscaped=JSON.stringify(doc.blocks||[]).replace(/]]>/g,"]]]]><![CDATA[>");return`<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"
+  xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/"
+  xmlns:content="http://purl.org/rss/1.0/modules/content/"
+  xmlns:wfw="http://wellformedweb.org/CommentAPI/"
+  xmlns:dc="http://purl.org/dc/elements/1.1/"
+  xmlns:wp="http://wordpress.org/export/1.2/">
+  <channel>
+    <title>${cleanTitle}</title>
+    <link>${origin}</link>
+    <description>${cleanDescription}</description>
+    <pubDate>${pubDate}</pubDate>
+    <language>${doc.locale||"en"}</language>
+    <wp:wxr_version>1.2</wp:wxr_version>
+    <wp:base_site_url>${origin}</wp:base_site_url>
+    <wp:base_blog_url>${origin}</wp:base_blog_url>
+
+    <generator>DigiWebscape Studio (Content Architecture Studio\u2122)</generator>
+
+    <item>
+      <title>${cleanTitle}</title>
+      <link>${origin}/${postName}</link>
+      <pubDate>${pubDate}</pubDate>
+      <dc:creator><![CDATA[DigiWebscape Author]]></dc:creator>
+      <description><![CDATA[${doc.metaDescription||""}]]></description>
+      <content:encoded><![CDATA[${htmlBody.trim()}]]></content:encoded>
+      <excerpt:encoded><![CDATA[${doc.metaDescription||""}]]></excerpt:encoded>
+      <wp:post_id>1001</wp:post_id>
+      <wp:post_date>${new Date(doc.createdAt||Date.now()).toISOString().replace("T"," ").slice(0,19)}</wp:post_date>
+      <wp:post_date_gmt>${new Date(doc.createdAt||Date.now()).toISOString().replace("T"," ").slice(0,19)}</wp:post_date_gmt>
+      <wp:comment_status>closed</wp:comment_status>
+      <wp:ping_status>closed</wp:ping_status>
+      <wp:post_name>${postName}</wp:post_name>
+      <wp:status>publish</wp:status>
+      <wp:post_parent>0</wp:post_parent>
+      <wp:menu_order>0</wp:menu_order>
+      <wp:post_type>page</wp:post_type>
+      <wp:is_sticky>0</wp:is_sticky>
+
+      <!-- DigiWebscape Extended Metadata -->
+      <wp:postmeta>
+        <wp:meta_key>_digiwebscape_surface_type</wp:meta_key>
+        <wp:meta_value><![CDATA[${doc.surfaceType||"landing_page"}]]></wp:meta_value>
+      </wp:postmeta>
+      <wp:postmeta>
+        <wp:meta_key>_digiwebscape_geo_score</wp:meta_key>
+        <wp:meta_value><![CDATA[${doc.geoScore||90}]]></wp:meta_value>
+      </wp:postmeta>
+      <wp:postmeta>
+        <wp:meta_key>_digiwebscape_ast_blocks</wp:meta_key>
+        <wp:meta_value><![CDATA[${astJsonEscaped}]]></wp:meta_value>
+      </wp:postmeta>
+      <wp:postmeta>
+        <wp:meta_key>_yoast_wpseo_metadesc</wp:meta_key>
+        <wp:meta_value><![CDATA[${doc.metaDescription||""}]]></wp:meta_value>
+      </wp:postmeta>
+      <wp:postmeta>
+        <wp:meta_key>_yoast_wpseo_title</wp:meta_key>
+        <wp:meta_value><![CDATA[${doc.title||""}]]></wp:meta_value>
+      </wp:postmeta>
+    </item>
+  </channel>
+</rss>`}function convertPageDocumentToSchemaJsonLd(doc,siteOrigin){let origin=siteOrigin||`https://${doc.slug||"site"}.beamup.page`,graph=[{"@type":"WebPage","@id":`${origin}/#webpage`,url:origin,name:doc.title,description:doc.metaDescription,inLanguage:doc.locale||"en",isPartOf:{"@type":"WebSite","@id":`${origin}/#website`,name:doc.title,url:origin}}],bioBlock=doc.blocks?.find(b=>b.type==="bio-profile-header");if(bioBlock){let p=bioBlock.props;graph.push({"@type":"Person","@id":`${origin}/#person`,name:p.displayName||doc.title,description:p.bioText||doc.metaDescription,image:p.avatarUrl,jobTitle:p.handle})}let faqBlock=doc.blocks?.find(b=>b.type==="faq-accordion");if(faqBlock&&Array.isArray(faqBlock.props?.items)){let items=faqBlock.props.items;graph.push({"@type":"FAQPage","@id":`${origin}/#faq`,mainEntity:items.map(item=>({"@type":"Question",name:item.question,acceptedAnswer:{"@type":"Answer",text:item.answer}}))})}let productBlock=doc.blocks?.find(b=>b.type==="commerce-product-card");if(productBlock){let p=productBlock.props;graph.push({"@type":"Product","@id":`${origin}/#product`,name:p.title||"Product",description:p.description,offers:{"@type":"Offer",price:p.price,priceCurrency:p.currency||"USD",availability:"https://schema.org/InStock",url:p.buyUrl||origin}})}return JSON.stringify({"@context":"https://schema.org","@graph":graph},null,2)}function exportPageDocument(doc,format,options){let origin=options?.siteOrigin||`https://${doc.slug||"site"}.beamup.page`,baseName=doc.slug||"export";switch(format){case"markdown":return{format:"markdown",filename:`${baseName}.md`,mimeType:"text/markdown; charset=utf-8",content:convertPageDocumentToMarkdown(doc,origin)};case"wxr":return{format:"wxr",filename:`${baseName}-wordpress.xml`,mimeType:"application/xml; charset=utf-8",content:convertPageDocumentToWxr(doc,origin)};case"ast":return{format:"ast",filename:`${baseName}-ast.json`,mimeType:"application/json; charset=utf-8",content:JSON.stringify(doc,null,2)};case"schema":return{format:"schema",filename:`${baseName}-schema.jsonld`,mimeType:"application/ld+json; charset=utf-8",content:convertPageDocumentToSchemaJsonLd(doc,origin)};case"html":return{format:"html",filename:`${baseName}.html`,mimeType:"text/html; charset=utf-8",content:options?.compiledHtml||`<!DOCTYPE html>
+<html><head><title>${doc.title}</title></head><body><h1>${doc.title}</h1></body></html>`};case"llms":return{format:"llms",filename:"llms.txt",mimeType:"text/plain; charset=utf-8",content:`# ${doc.title}
+> ${doc.metaDescription||"Live on Sovereign Edge Mesh\u2122"}
+
+- [Canonical Page](${origin}): High-velocity edge published digital presence.`};default:return{format:"ast",filename:`${baseName}.json`,mimeType:"application/json; charset=utf-8",content:JSON.stringify(doc,null,2)}}}var DigiWebscape=class{client;organizationId=null;apiKey=null;baseUrl;visibility;insights;studio;webhooks;keys;projects;mcp;constructor(options={}){this.baseUrl=(options.baseUrl||"https://api.digiwebscape.com").replace(/\/$/,""),this.organizationId=options.organizationId||null,this.apiKey=options.apiKey||null,this.client=new ApiClient({baseUrl:this.baseUrl,apiKey:this.apiKey,activeOrganizationId:this.organizationId,fetch:options.fetch}),this.visibility=new VisibilityNamespace(this.client,()=>this.organizationId),this.insights=new InsightsNamespace(this.client),this.studio=new StudioNamespace(this.client,()=>this.organizationId),this.webhooks=new WebhooksNamespace(this.client,()=>this.organizationId),this.keys=new KeysNamespace(this.client,()=>this.organizationId),this.projects=new ProjectsNamespace(this.client,()=>this.organizationId),this.mcp=new MCPNamespace(this.baseUrl,()=>this.apiKey,()=>this.organizationId)}setApiKey(apiKey){this.apiKey=apiKey,this.client.setApiKey(apiKey)}setOrganizationId(organizationId){this.organizationId=organizationId,this.client.setActiveOrganizationId(organizationId)}getOrganizationId(){return this.organizationId}static verifyWebhookSignature(payload,signatureHeader,secret,toleranceSeconds=300){return verifyWebhookSignature(payload,signatureHeader,secret,toleranceSeconds)}},VisibilityNamespace=class{constructor(client,getOrgId){this.client=client;this.getOrgId=getOrgId}async getMetrics(projectId){return this.client.getAIMetrics(projectId,this.getOrgId()||void 0)}async getMetricsHistory(projectId,range="30d"){return this.client.getAIMetricsHistory(projectId,range,this.getOrgId()||void 0)}async listPrompts(projectId,category){return this.client.listAIPrompts(projectId,category,this.getOrgId()||void 0)}async createPrompt(input){return this.client.createAIPrompt(input,this.getOrgId()||void 0)}async deletePrompt(promptId){return this.client.deleteAIPrompt(promptId,this.getOrgId()||void 0)}async runCheck(input){return this.client.runAICheck(input,this.getOrgId()||void 0)}async listRuns(projectId){return this.client.listAIRuns(projectId,this.getOrgId()||void 0)}async getRun(runId){return this.client.getAIRunDetails(runId,this.getOrgId()||void 0)}async listRecommendations(projectId){return this.client.listAIRecommendations(projectId,this.getOrgId()||void 0)}async updateRecommendation(recommendationId,input){return this.client.updateAIRecommendation(recommendationId,input,this.getOrgId()||void 0)}async auditDomain(input){return this.client.auditDomain(input,this.getOrgId()||void 0)}async listCompetitors(projectId){return this.client.listCompetitors(projectId,this.getOrgId()||void 0)}async addCompetitor(input){return this.client.addCompetitor(input,this.getOrgId()||void 0)}async deleteCompetitor(competitorId){return this.client.deleteCompetitor(competitorId,this.getOrgId()||void 0)}async getCompetitorGapIntelligence(projectId){return this.client.getCompetitorGapIntelligence(projectId,this.getOrgId()||void 0)}},InsightsNamespace=class{constructor(client){this.client=client}async getRealtime(projectId,window2="24h"){return this.client.getInsightsRealtime(projectId,window2)}async getMetrics(projectId,range="7d"){return this.client.getInsightsMetrics(projectId,range)}async getPrivacySettings(projectId){return this.client.getPrivacySettings(projectId)}async updatePrivacySettings(projectId,input){return this.client.updatePrivacySettings(projectId,input)}async track(payload){return this.client.collectEvent(payload)}},StudioNamespace=class{constructor(client,getOrgId){this.client=client;this.getOrgId=getOrgId}async getPage(slugOrId){return this.client.getStudioHeadlessPage(slugOrId,this.getOrgId()||void 0)}async importContent(input){return this.client.importStudioHeadlessContent(input,this.getOrgId()||void 0)}exportPage(doc,format="markdown",options){return exportPageDocument(doc,format,options)}async getAnalytics(slug,range="7d"){return this.client.getStudioAnalytics(slug,range,this.getOrgId()||void 0)}async uploadAsset(file){return this.client.uploadStudioMediaAsset(file,this.getOrgId()||void 0)}},WebhooksNamespace=class{constructor(client,getOrgId){this.client=client;this.getOrgId=getOrgId}async list(){return this.client.listWebhooks(this.getOrgId()||void 0)}async create(input){return(await this.client.createWebhook(input,this.getOrgId()||void 0)).endpoint}async update(webhookId,input){return(await this.client.updateWebhook(webhookId,input,this.getOrgId()||void 0)).endpoint}async delete(webhookId){return this.client.deleteWebhook(webhookId,this.getOrgId()||void 0)}async test(webhookId){return(await this.client.testWebhook(webhookId,this.getOrgId()||void 0)).result}async listDeliveries(webhookId){return this.client.listWebhookDeliveries(webhookId,this.getOrgId()||void 0)}},KeysNamespace=class{constructor(client,getOrgId){this.client=client;this.getOrgId=getOrgId}async list(){return this.client.listApiKeys(this.getOrgId()||void 0)}async create(input){return this.client.createApiKey(input,this.getOrgId()||void 0)}async revoke(keyId){return this.client.revokeApiKey(keyId,this.getOrgId()||void 0)}},ProjectsNamespace=class{constructor(client,getOrgId){this.client=client;this.getOrgId=getOrgId}async list(){return this.client.listProjects(this.getOrgId()||void 0)}async create(input){return this.client.createProject(input,this.getOrgId()||void 0)}async get(projectId){return this.client.getProject(projectId,this.getOrgId()||void 0)}async update(projectId,input){return this.client.updateProject(projectId,input,this.getOrgId()||void 0)}async delete(projectId){return this.client.deleteProject(projectId,this.getOrgId()||void 0)}},MCPNamespace=class{constructor(baseUrl,getApiKey,getOrgId){this.baseUrl=baseUrl;this.getApiKey=getApiKey;this.getOrgId=getOrgId}getConfig(clientType="cursor",options){let key=this.getApiKey()||"YOUR_WORKSPACE_API_KEY",org=this.getOrgId()||"YOUR_ORGANIZATION_ID",command=options?.binaryPath?options.binaryPath.split(" ")[0]:"npx",args=options?.binaryPath?options.binaryPath.split(" ").slice(1):["-y","@digiwebscape/mcp"],sseUrl=options?.sseUrl||`${this.baseUrl}/v1/mcp/sse`;return clientType==="cursor"?{clientType:"cursor",config:{mcpServers:{digiwebscape:{command,args,env:{DWS_API_KEY:key,DWS_ORG_ID:org,DWS_API_URL:this.baseUrl}}}},instructions:"Add this snippet to your Cursor configuration at .cursor/mcp.json"}:clientType==="claude"?{clientType:"claude",config:{mcpServers:{digiwebscape:{command,args,env:{DWS_API_KEY:key,DWS_ORG_ID:org,DWS_API_URL:this.baseUrl}}}},instructions:"Paste this snippet into ~/Library/Application Support/Claude/claude_desktop_config.json (macOS) or %APPDATA%\\Claude\\claude_desktop_config.json (Windows)"}:clientType==="cline"?{clientType:"cline",config:{mcpServers:{digiwebscape:{command,args,env:{DWS_API_KEY:key,DWS_ORG_ID:org,DWS_API_URL:this.baseUrl}}}},instructions:"Configure this in VS Code under Cline MCP settings."}:{clientType:"generic",config:{server_url:sseUrl,transport:"sse",headers:{Authorization:`Bearer ${key}`,"x-organization-id":org}},instructions:"Use this endpoint and authorization headers for remote agent swarms and SSE transport."}}};async function verifyWebhookSignature(payload,signatureHeader,secret,toleranceSeconds=300){if(!signatureHeader||!secret)return!1;let parts=signatureHeader.split(","),timestamp=0,receivedSignature="";for(let part of parts){let trimmed=part.trim();trimmed.startsWith("t=")?timestamp=parseInt(trimmed.slice(2),10):trimmed.startsWith("v1=")&&(receivedSignature=trimmed.slice(3))}if(!timestamp||!receivedSignature||isNaN(timestamp))return!1;let now=Math.floor(Date.now()/1e3);if(Math.abs(now-timestamp)>toleranceSeconds)return!1;try{let encoder=new TextEncoder,cleanSecret=secret.startsWith("whsec_")?secret.slice(6):secret,keyData=encoder.encode(cleanSecret),cryptoKey=await crypto.subtle.importKey("raw",keyData,{name:"HMAC",hash:"SHA-256"},!1,["sign"]),signedPayload=`${timestamp}.${payload}`,signatureBuffer=await crypto.subtle.sign("HMAC",cryptoKey,encoder.encode(signedPayload)),expectedSignature=Array.from(new Uint8Array(signatureBuffer)).map(b=>b.toString(16).padStart(2,"0")).join("");if(expectedSignature.length!==receivedSignature.length)return!1;let result=0;for(let i=0;i<expectedSignature.length;i++)result|=expectedSignature.charCodeAt(i)^receivedSignature.charCodeAt(i);return result===0}catch{return!1}}export{ApiError,DigiWebscape,InsightsNamespace,KeysNamespace,MCPNamespace,ProjectsNamespace,StudioNamespace,VisibilityNamespace,WebhooksNamespace,verifyWebhookSignature};
