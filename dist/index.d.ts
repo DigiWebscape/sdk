@@ -47,12 +47,58 @@ export interface Project {
 	created_at: string;
 	updated_at: string;
 }
+type PolicyAcceptanceSource = "signup" | "claim" | "oauth" | "in_app" | "notice";
+interface PolicyAcceptance {
+	terms_version: string;
+	privacy_version: string;
+	source: PolicyAcceptanceSource;
+	accepted_at: string;
+}
+type PolicyNoticeState = "none" | "notice" | "required";
+interface PolicyStatus {
+	state: PolicyNoticeState;
+	release_id: string;
+	terms_version: string;
+	privacy_version: string;
+	/** True when the announced version already applies. */
+	in_effect: boolean;
+	/** ISO date (YYYY-MM-DD) the announced version took or takes effect. */
+	effective_on: string;
+	/** Plain-language summary of what changed. Empty when nothing is pending. */
+	changes: string[];
+}
+interface PolicyHistoryResponse {
+	status: PolicyStatus;
+	acceptances: PolicyAcceptance[];
+}
+interface DpaAcceptance {
+	dpa_version: string;
+	company_legal_name: string;
+	signer_name: string;
+	signer_title: string;
+	signer_email: string;
+	accepted_at: string;
+}
+interface DpaStatusResponse {
+	current_version: string;
+	/** Acceptance of the current version, or null if nobody has accepted it for this workspace. */
+	current: DpaAcceptance | null;
+	history: DpaAcceptance[];
+}
+interface AcceptDpaInput {
+	company_legal_name: string;
+	signer_name: string;
+	signer_title: string;
+	authority_confirmed: true;
+}
 interface SignupInput {
 	name: string;
 	email: string;
 	password?: string;
 	country_code?: string;
 	claim_slug?: string;
+	/** The user ticked the box confirming their age and agreeing to the Terms. */
+	accepted_terms: boolean;
 }
 interface LoginInput {
 	email: string;
@@ -78,6 +124,7 @@ interface AuthMeResponse {
 	currentRole: Role | null;
 	currentProductScopes?: ProjectProduct[] | null;
 	currentHideDocs?: boolean;
+	policy?: PolicyStatus;
 }
 interface InviteMemberInput {
 	email: string;
@@ -108,6 +155,24 @@ export interface UpdateProjectInput {
 	name?: string;
 	status?: "active" | "archived";
 	enabled_products?: ProjectProduct[];
+}
+interface AccountDeletionBlocker {
+	organization_id: string;
+	organization_name: string;
+	/** `transfer_ownership`: other people use the workspace and nobody else owns it. `cancel_plan`: a paid plan will renew. */
+	reason: "transfer_ownership" | "cancel_plan";
+}
+interface AccountDeletionSummary {
+	blockers: AccountDeletionBlocker[];
+	/** Workspaces only this person uses, deleted with the account. */
+	workspaces_to_delete: {
+		id: string;
+		name: string;
+	}[];
+}
+interface DeleteAccountInput {
+	confirm_email: string;
+	password?: string;
 }
 type AIEngineId = "perplexity" | "openai" | "claude" | "gemini";
 type AIPromptCategory = "brand" | "category" | "commercial" | "comparison" | "problem" | "recommendation" | "competitor_alternative";
@@ -542,9 +607,14 @@ export interface CollectEventPayload {
 	title?: string;
 	referrer?: string;
 	screen_width?: number;
-	event_type?: "pageview" | "custom";
+	event_type?: "pageview" | "goal" | "custom" | "friction";
 	event_name?: string;
 	duration?: number;
+	velocity_ms?: number;
+	dwell_ms?: number;
+	scroll_pct?: number;
+	rage_clicks?: number;
+	dead_clicks?: number;
 }
 interface RealtimePulseBar {
 	label: string;
@@ -618,9 +688,16 @@ export interface InsightsMetricsResponse {
 export interface PrivacySettingsResponse {
 	site: AnalyticsSite;
 	settings: AnalyticsSettings;
+	/** When the site's proxy token was created, or null when there is none. The token itself is never returned. */
+	proxyTokenCreatedAt: string | null;
 	dataRetentionDays: number;
 	totalStoredEvents: number;
 	statelessPrivacyShieldActive: boolean;
+}
+interface InsightsProxyTokenResponse {
+	/** Shown once. Add it to the customer's proxy as the X-Insights-Proxy-Token header. */
+	token: string;
+	createdAt: string;
 }
 interface DeleteAnalyticsDataResponse {
 	success: boolean;
@@ -701,6 +778,8 @@ interface ClaimAuditInput {
 	password: string;
 	name?: string;
 	country_code?: string;
+	/** The user ticked the box confirming their age and agreeing to the Terms. */
+	accepted_terms: boolean;
 }
 interface ClaimAuditResponse {
 	success: boolean;
@@ -1305,6 +1384,22 @@ declare class ApiClient {
 	login(input: LoginInput): Promise<AuthResponse>;
 	logout(): Promise<void>;
 	getMe(): Promise<AuthMeResponse>;
+	getPolicyHistory(): Promise<PolicyHistoryResponse>;
+	/** Records agreement to the version the user was shown. Fails with POLICY_CHANGED if a newer one is out. */
+	acceptPolicies(releaseId: string): Promise<PolicyHistoryResponse>;
+	/** What deleting the account would delete, and anything that must be done first. */
+	getAccountDeletionSummary(): Promise<AccountDeletionSummary>;
+	/** Permanently deletes the signed-in account and the workspaces only this person uses. */
+	deleteAccount(input: DeleteAccountInput): Promise<{
+		success: true;
+		deleted_workspaces: {
+			id: string;
+			name: string;
+		}[];
+	}>;
+	getDpaStatus(orgId: string): Promise<DpaStatusResponse>;
+	/** Records that the signer accepted the current DPA for the workspace. Needs the owner or admin role. */
+	acceptDpa(orgId: string, input: AcceptDpaInput): Promise<DpaStatusResponse>;
 	updateProfile(input: {
 		name?: string;
 		country_code?: string;
@@ -1428,6 +1523,9 @@ declare class ApiClient {
 		collection_mode?: "essential" | "standard" | "advanced";
 		privacy_mode?: "stateless" | "strict";
 	}): Promise<PrivacySettingsResponse>;
+	/** Creates or replaces the project's Insights proxy token. The token is returned only this once. */
+	createInsightsProxyToken(projectId: string): Promise<InsightsProxyTokenResponse>;
+	revokeInsightsProxyToken(projectId: string): Promise<void>;
 	deleteAnalyticsData(projectId: string, confirmDomain: string): Promise<DeleteAnalyticsDataResponse>;
 	getInsightsGoals(projectId: string, range?: "24h" | "7d" | "30d"): Promise<InsightsGoalsResponse>;
 	getInsightsFriction(projectId: string, range?: "24h" | "7d" | "30d"): Promise<InsightsFrictionResponse>;
@@ -1792,7 +1890,7 @@ export declare class StudioNamespace {
 	 */
 	getAnalytics(slug: string, range?: string): Promise<StudioPageAnalytics>;
 	/**
-	 * Uploads an asset (WebP, PNG, JPEG, GIF, ICO, WOFF2) to self-hosted, content-addressable storage.
+	 * Uploads an asset (WebP, PNG, JPEG, GIF, WOFF2) to self-hosted, content-addressable storage.
 	 */
 	uploadAsset(file: {
 		name: string;
