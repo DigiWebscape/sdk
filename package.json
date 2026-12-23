@@ -13,7 +13,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && esbuild src/index.ts --bundle --platform=neutral --main-fields=module,main --target=es2022 --format=esm --minify-whitespace --minify-syntax --legal-comments=none --outfile=dist/index.js && dts-bundle-generator --no-banner --export-referenced-types=false --project tsconfig.bundle.json -o dist/index.d.ts src/index.ts",
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && esbuild src/index.ts --bundle --platform=neutral --main-fields=module,main --target=es2022 --format=esm --minify-whitespace --minify-syntax --legal-comments=none --outfile=dist/index.js && dts-bundle-generator --no-banner --project tsconfig.bundle.json -o dist/index.d.ts src/index.ts",
     "lint": "echo '@digiwebscape/sdk lint ok'"
   },
   "files": [
@@ -23,9 +23,9 @@
     "access": "public"
   },
   "devDependencies": {
-    "dts-bundle-generator": "^9.5.1",
-    "esbuild": "^0.25.0",
-    "typescript": "^5.9.3"
+    "dts-bundle-generator": "^10.0.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
   },
   "keywords": [
     "digiwebscape",
