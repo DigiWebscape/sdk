@@ -30,11 +30,11 @@ const client = new DigiWebscape({
 
 // 1. Fetch AI Visibility Benchmarks
 const metrics = await client.visibility.getMetrics('prj_your_project_id');
-console.log('Visibility Score:', metrics.visibility_score);
+console.log('Visibility Score:', metrics.visibilityScore);
 
 // 2. Query Private Insights Realtime Pulse (Cookieless Analytics)
 const realtime = await client.insights.getRealtime('prj_your_project_id', '24h');
-console.log('Active Visitors:', realtime.active_visitors);
+console.log('Active Visitors:', realtime.liveVisitors);
 
 // 3. Register a Webhook Endpoint (Slack, Discord, or Standard JSON)
 const webhook = await client.webhooks.create({
