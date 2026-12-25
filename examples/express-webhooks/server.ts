@@ -21,7 +21,7 @@ app.post(
       }
 
       const event = JSON.parse(rawBody);
-      console.log('Received verified event:', event.event);
+      console.log('Received verified event:', event.type);
 
       res.status(200).json({ received: true });
     } catch (err) {

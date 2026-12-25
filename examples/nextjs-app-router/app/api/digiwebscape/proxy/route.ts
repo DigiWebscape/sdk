@@ -34,8 +34,8 @@ export async function POST(req: Request) {
 
       case 'auditDomain': {
         const audit = await client.visibility.auditDomain({
-          domain: params.domain,
-          focus_queries: params.focusQueries
+          projectId: params.projectId,
+          hostname: params.domain
         });
         return NextResponse.json(audit);
       }

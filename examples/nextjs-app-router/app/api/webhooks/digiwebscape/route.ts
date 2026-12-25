@@ -29,7 +29,7 @@ export async function POST(req: Request) {
     const payload = JSON.parse(rawBody);
 
     // Dispatch based on canonical event namespace
-    switch (payload.event) {
+    switch (payload.type) {
       case 'atp.order.completed':
         // Handle completed autonomous order / digital license provisioning
         break;
